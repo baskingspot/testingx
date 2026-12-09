@@ -56,7 +56,7 @@ fuzz-probe:
         exit 1
     fi
 
-[doc("Run benchmarks (ReleaseFast); args pass to the binary: just bench --benchtime=250ms --benchmem")]
+[doc("Run benchmarks (fast); args pass to the binary: just bench --benchtime=250ms --benchmem")]
 [group("test")]
 bench *ARGS:
     @zig build bench -- {{ ARGS }}

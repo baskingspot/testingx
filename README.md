@@ -11,7 +11,7 @@ Zig's built-in test runner draws a progress display and speaks a binary protocol
 
 ## What is in it
 
-- [Your first benchmark](https://baskingspot.dev/testingx/#your-first-benchmark): a suite is a file with `pub fn benchmarkMain(b: *testingx.B) !void`. `addBench` builds it as a ReleaseFast executable.
+- [Your first benchmark](https://baskingspot.dev/testingx/#your-first-benchmark): a suite is a file with `pub fn benchmarkMain(b: *testingx.B) !void`. `addBench` builds it as a fast executable.
 - [Test runner flags](https://baskingspot.dev/testingx/#test-runner-flags): `--format`, `--filter`, `--timeout`, `--count`, `--rerun-fails`, `--shuffle`, and `--slowest`. A wrong filter fails instead of passing silently; `--allow-empty-filter` relaxes that for multi-binary builds.
 - [Writing benchmarks](https://baskingspot.dev/testingx/#writing-benchmarks): `b.loop()`, `defer b.keepAlive(sink)`, `b.setBytes`, `b.reportMetric`, and `b.run` for sub-benchmarks. Names use benchfmt parts, so benchstat groups a matrix.
 - [Embedded fixtures](https://baskingspot.dev/testingx/#embedded-fixtures): `testingx.b64` and `testingx.hex` decode one embedded file, and `testingx.fixtures` reads a txtar archive by name at compile time.

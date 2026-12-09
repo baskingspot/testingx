@@ -13,7 +13,7 @@ A test runner that replaces the built-in one, and benchmarks that sit beside you
 - `src/benchfmt.zig` is the Go benchmark format codec. Text output is the contract. A result line must start with `Benchmark`, which is format grammar: the writer adds it and the reader strips it. JSONL uses the registered names without the prefix. FAIL and SKIP are comments in text mode.
 - `src/fixtures.zig` reads embedded test data: `fixtures(@embedFile(...))` returns a comptime archive value with `get`, `b64`, `hex`, `files`, and `find`, and `b64`/`hex` decode a single embedded blob. `src/txtar.zig` is the comptime-only parser behind it. It follows mattrobenolt/txtar's marker rules and reads only; it never formats.
 - `src/root.zig` is the public surface. It also holds a test block that forces every module's tests to be analyzed. Without it, `zig build test` compiles the modules and runs zero tests.
-- `src/bench_main.zig`, with `addBench` and `addBenchExe` in `build.zig`, builds a suite into a ReleaseFast executable.
+- `src/bench_main.zig`, with `addBench` and `addBenchExe` in `build.zig`, builds a suite into a fast executable.
 - `benchmarks/` is the self-host suite. `tests/` holds runner fixtures with intentional failures, a panic, a timeout, and a flaky test.
 - `docs/` is a Zola site on the baskingspot theme. The guide is `docs/content/_index.md`. `docs/migrate-from-zig-benchmark.md` is an internal handoff document and is not published.
 

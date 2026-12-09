@@ -1507,7 +1507,7 @@ const Environment = struct {
 
 fn emitHeader(writer: *Io.Writer, options: *const Options, environment: *const Environment) !void {
     // The target triple replaces goos/goarch; `mode` replaces Go's implicit
-    // build mode because Debug and ReleaseFast numbers are not comparable.
+    // build mode because debug and fast numbers are not comparable.
     var format: benchfmt.Writer = .init(writer);
     for (options.config.items) |entry| try format.writeConfig(entry.key, entry.value);
     if (options.emit_environment) {

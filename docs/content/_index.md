@@ -105,7 +105,7 @@ Put the import in a top-level `const`. An inline `@import` inside `benchmarkMain
 
 ## Wire the executable
 
-`addBench` builds a ReleaseFast executable around your suite and returns the run step:
+`addBench` builds a fast executable around your suite and returns the run step:
 
 ```zig
 const testingx = @import("testingx");
@@ -126,9 +126,9 @@ pub fn build(b: *std.Build) void {
 }
 ```
 
-The `.imports` field is how the suite reaches your code. The suite module is created for it, so it inherits nothing from the rest of the build; list every module the suite files import. Zig preserves the optimize mode of each imported module. A Debug module shared with unit tests stays Debug in the benchmark, so give the suite a ReleaseFast module or one with `.optimize = null`.
+The `.imports` field is how the suite reaches your code. The suite module is created for it, so it inherits nothing from the rest of the build; list every module the suite files import. Zig preserves the optimize mode of each imported module. A debug module shared with unit tests stays debug in the benchmark, so give the suite a fast module or one with `.optimize = null`.
 
-ReleaseFast is the default because Debug numbers are noise. Pass `.optimize = .ReleaseSafe` when a check depends on safety, and `.target` to cross-build.
+Fast mode is the default because debug numbers are noise. Pass `.optimize = .safe` when a check depends on safety, and `.target` to cross-build.
 
 For a profiling binary (`perf`, `objdump`), call `addBenchExe` instead and install the returned compile step.
 
@@ -141,7 +141,7 @@ zig build bench
 ```text
 target: aarch64-linux-gnu
 cpu: neoverse_v3
-mode: ReleaseFast
+mode: fast
 BenchmarkParser/Baseline	1000	244.0 ns/op
 ```
 
@@ -293,7 +293,7 @@ Text output is the Go benchmark format. Configuration lines come first, then one
 ```text
 target: aarch64-linux-gnu
 cpu: neoverse_v3
-mode: ReleaseFast
+mode: fast
 BenchmarkDecode/text=digits	1000	154125 ns/op	64.88 MB/s
 ```
 
@@ -456,7 +456,7 @@ Zig's compiler fixes what a test runner can do. Tests are `fn () anyerror!void` 
 - There are no subtests and no way to attach a reason to a skip. `error.SkipZigTest` is the whole vocabulary.
 - Fuzz mode needs the built-in runner, which speaks the server protocol. Use a `-Dfuzz` option and pass `null` for `.test_runner` when it is set.
 - Filters match the fully-qualified name, not the short name in the output.
-- Benchmarks are not tests. `zig build test` never runs them; they need their own step and a ReleaseFast build.
+- Benchmarks are not tests. `zig build test` never runs them; they need their own step and a fast build.
 
 `testingx.fuzzBytes` is the byte-slice adapter for `std.testing.fuzz`. It fills a stack buffer of `max_len` bytes and passes the filled slice to your function. Pass the context first, then the bound, then the typed callback: `fuzzBytes(context, max_len, testOne, options)`. `max_len` is required and comptime because it sizes that buffer, so pick the bound the target needs. There is no 64 KiB default. A corpus entry holds the bytes your target receives, so `.corpus = &.{"hello"}` replays `hello`. `Smith.slice` reads a length before the bytes, and the adapter writes that frame for you: a seed file never carries a hand-written prefix. An entry longer than `max_len` reaches the target as its first `max_len` bytes. An input the fuzzer saved is the exception: a crash file starts with that length already, so unwrap it before adding it to `.corpus`, or it gets framed twice and the target sees the wrong bytes. Under testingx's runner the helper replays the corpus and one empty input. Under the built-in runner in fuzz mode it mutates.
 

@@ -9,13 +9,13 @@ pub const BenchOptions = struct {
     /// module is created for them, not shared with the rest of the build.
     ///
     /// Zig keeps each imported module's own optimize mode. Pass a module built
-    /// with `.ReleaseFast` (or `.optimize = null` to inherit), not a `Debug`
+    /// with `.fast` (or `.optimize = null` to inherit), not a `debug`
     /// module shared with unit tests.
     imports: []const std.Build.Module.Import = &.{},
     target: ?std.Build.ResolvedTarget = null,
     /// Benchmarks in Debug are noise; the default matches the Go ecosystem's
     /// expectation that benchmarks run optimized.
-    optimize: std.builtin.OptimizeMode = .ReleaseFast,
+    optimize: std.builtin.OptimizeMode = .fast,
 };
 
 /// Build the benchmark executable for a suite: a generated main that calls
@@ -210,7 +210,7 @@ pub fn build(b: *std.Build) void {
     bench_sub_panic_check.expectStdErrMatch("PANIC in benchmark \"Sub/Child\": sub panic");
     bench_sub_panic_check.expectStdErrMatch("tests/bench_panic.zig");
 
-    // Self-host: benchmark the library with itself, ReleaseFast.
+    // Self-host: benchmark the library with itself, fast.
     const run_bench = addBench(b, .{
         .module = mod,
         .root_source_file = b.path("benchmarks/bench.zig"),

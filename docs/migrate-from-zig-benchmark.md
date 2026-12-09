@@ -123,8 +123,8 @@ Two free functions moved onto B: `benchmark.blackBox(x)` becomes
 ### 3. The build wiring
 
 `addRunTest` (or a hand-rolled copy of it) becomes `testingx.addBench`. It
-builds the benchmark executable as ReleaseFast by default, so the
-`-Doptimize=ReleaseFast` reminders disappear from justfiles and docstrings.
+builds the benchmark executable as fast by default, so the
+`-Doptimize=fast` reminders disappear from justfiles and docstrings.
 
 ```zig
 const testingx = @import("testingx"); // at the top of build.zig
@@ -148,8 +148,8 @@ Notes:
 - For a `bench-bin` step (install the executable for perf or objdump, the ztls
   pattern), use `testingx.addBenchExe(b, .{...})` and install the returned
   compile step.
-- z53 builds ReleaseSafe on purpose for its reference settings: pass
-  `.optimize = .ReleaseSafe`. The default is ReleaseFast.
+- z53 builds safe on purpose for its reference settings: pass
+  `.optimize = .safe`. The default is fast.
 
 ### 4. The suite entrypoint
 
@@ -203,7 +203,7 @@ lines. testingx prints:
 ```
 target: aarch64-linux-gnu
 cpu: neoverse_v3
-mode: ReleaseFast
+mode: fast
 ```
 
 Update any capture or normalization script that keyed on the `zig_*` names
@@ -249,13 +249,13 @@ not have a build.zig`), so `zig build test` dies before any step runs.
 
 - ztls: three bench roots (`src/bench.zig` barrel, `bench/evp.zig`,
   `bench/bio.zig`) and a hand-rolled copy of the generated main that forces
-  ReleaseFast. All of that collapses into three `addBench` calls. `bench-bin`
+  fast. All of that collapses into three `addBench` calls. `bench-bin`
   and the `-bin` pairs become `addBenchExe`. Update `scripts/bench-analyze.sh`
   for the new header. The Rust rustls harness stays; it prints our row format
   on purpose.
 - z53: the explicit Spec lists in `tests/benchmark.zig` and the capacity
   harness in `tests/benchmark_cache.zig` become `b.add` registration. Keep
-  `.optimize = .ReleaseSafe`. Keep the mode-arg protocol (smoke, baseline,
+  `.optimize = .safe`. Keep the mode-arg protocol (smoke, baseline,
   wire, route, and the rest); `benchmarkMain` can parse its own first argument
   the same way. `emit_environment = false` becomes `--no-env`.
 - compress: six codec roots on one `bench` step. Either six `addBench` calls
