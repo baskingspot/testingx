@@ -37,18 +37,17 @@
 //! the local default). Flags win.
 
 const std = @import("std");
-const mem = std.mem;
-const Allocator = mem.Allocator;
-const time = std.time;
-const Io = std.Io;
 const atomic = std.atomic;
-const Thread = std.Thread;
-const testing = std.testing;
 const assert = std.debug.assert;
 const print = std.debug.print;
-const doNotOptimizeAway = mem.doNotOptimizeAway;
-
+const Io = std.Io;
+const mem = std.mem;
 const Alignment = mem.Alignment;
+const Allocator = mem.Allocator;
+const doNotOptimizeAway = mem.doNotOptimizeAway;
+const testing = std.testing;
+const Thread = std.Thread;
+const time = std.time;
 const builtin = @import("builtin");
 
 const benchfmt = @import("benchfmt.zig");
@@ -628,7 +627,7 @@ pub const B = struct {
             .jsonl = envGet(arena, environ, "TESTINGX_BENCH_JSONL"),
             .cycles = envGet(arena, environ, "TESTINGX_BENCH_CYCLES"),
         });
-        var args = SliceArgs.init(combined);
+        var args: SliceArgs = .init(combined);
         const options = try Options.parse(arena, &args, .{});
         var b = blank();
         b.internal_allocator = arena;
@@ -1103,6 +1102,7 @@ pub const B = struct {
         doNotOptimizeAway(value);
     }
 
+    // ziglint-ignore: Z037 -- 0.10.1 misses pub behind `inline`; fixed upstream after v0.10.1
     pub inline fn blackBox(_: *B, value: anytype) @TypeOf(value) {
         var runtime_value = value;
         doNotOptimizeAway(&runtime_value);
@@ -1275,13 +1275,13 @@ const ParallelContext = struct {
 };
 
 fn parallelWorker(ctx: *ParallelContext) void {
-    var pb = Pb.init(ctx.global_n, ctx.grain, ctx.b_n);
+    var pb: Pb = .init(ctx.global_n, ctx.grain, ctx.b_n);
     ctx.body(&pb) catch ctx.failed.store(1, .seq_cst);
 }
 
 /// Run one benchmark function in isolation and return its result.
 pub fn benchmark(allocator: Allocator, io: Io, func: Function, options: Options) !Result {
-    var suite = B.init(allocator, io, options);
+    var suite: B = .init(allocator, io, options);
     defer suite.deinit();
     var bench_b: B = undefined;
     try suite.spawn(&bench_b, "bench", func);
@@ -1614,7 +1614,7 @@ test "addMod discovers top-level public benchmark declarations only" {
         };
     };
 
-    var suite = B.init(testing.allocator, testing.io, .{});
+    var suite: B = .init(testing.allocator, testing.io, .{});
     defer suite.deinit();
     try suite.addMod(Mod);
 
@@ -1633,7 +1633,7 @@ test "add during execution and run during registration are phase errors" {
     var buffer: [1024]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
 
-    var suite = B.init(testing.allocator, testing.io, .{
+    var suite: B = .init(testing.allocator, testing.io, .{
         .writer = &writer,
         .emit_environment = false,
         .benchtime = .{ .count = 1 },
@@ -1642,7 +1642,7 @@ test "add during execution and run during registration are phase errors" {
     try suite.add("Body", phase_suite.body);
     _ = try suite.finish();
     try testing.expectError(Error.InvalidPhase, suite.add("Late", phase_suite.body));
-    var fresh = B.init(testing.allocator, testing.io, .{});
+    var fresh: B = .init(testing.allocator, testing.io, .{});
     defer fresh.deinit();
     try testing.expectError(Error.InvalidPhase, fresh.run("Early", phase_suite.body));
 }
@@ -1667,7 +1667,7 @@ test "filters accept the printed name and the registered name" {
         var buffer: [4096]u8 = undefined;
         var writer: Io.Writer = .fixed(&buffer);
 
-        var suite = B.init(testing.allocator, testing.io, .{
+        var suite: B = .init(testing.allocator, testing.io, .{
             .writer = &writer,
             .emit_environment = false,
             .filter = pattern,
@@ -1705,7 +1705,7 @@ test "registered suite runs with filter, sub-benchmarks, and memory results" {
     var buffer: [4096]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
 
-    var suite = B.init(testing.allocator, testing.io, .{
+    var suite: B = .init(testing.allocator, testing.io, .{
         .writer = &writer,
         .emit_environment = false,
         .filter = "^Parent/Selected$",
@@ -1738,7 +1738,7 @@ test "failing sub-benchmark fails the suite" {
     var buffer: [4096]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
 
-    var suite = B.init(testing.allocator, testing.io, .{
+    var suite: B = .init(testing.allocator, testing.io, .{
         .writer = &writer,
         .emit_environment = false,
     });
@@ -1914,7 +1914,7 @@ test "CLI config entries, jsonl, and the argument separator" {
 
 test "slice args parse like iterator args" {
     const argv = [_][]const u8{ "bench", "-c2", "--benchtime=7x" };
-    var args = SliceArgs.init(&argv);
+    var args: SliceArgs = .init(&argv);
     var options = try Options.parse(testing.allocator, &args, .{});
     defer options.deinit(testing.allocator);
     try testing.expectEqual(@as(usize, 2), options.count);
@@ -1972,7 +1972,7 @@ test "suite output round-trips through the benchfmt parser" {
     var options = try Options.parse(testing.allocator, &args, .{});
     options.writer = &writer;
     options.emit_environment = false;
-    var suite = B.init(testing.allocator, testing.io, options);
+    var suite: B = .init(testing.allocator, testing.io, options);
     defer suite.deinit();
 
     try suite.add("Good", Suite.good);
@@ -2058,7 +2058,7 @@ test "jsonl output records config, results, failures, and skips" {
     var options = try Options.parse(testing.allocator, &args, .{});
     options.writer = &writer;
     options.emit_environment = false;
-    var suite = B.init(testing.allocator, testing.io, options);
+    var suite: B = .init(testing.allocator, testing.io, options);
     defer suite.deinit();
 
     try suite.add("Good", Suite.good);
@@ -2096,7 +2096,7 @@ test "jsonl output records config, results, failures, and skips" {
 test "environment header is a benchfmt config block" {
     var buffer: [512]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
-    var suite = B.init(testing.allocator, testing.io, .{
+    var suite: B = .init(testing.allocator, testing.io, .{
         .writer = &writer,
         .benchtime = .{ .count = 1 },
     });
@@ -2132,7 +2132,7 @@ test "bench environment options come before the command line" {
     try testing.expectEqualStrings("--jsonl", args[2]);
     try testing.expectEqualStrings("--filter=argv", args[3]);
 
-    var parsed_args = SliceArgs.init(args);
+    var parsed_args: SliceArgs = .init(args);
     const options = try Options.parse(arena, &parsed_args, .{});
     try testing.expectEqualStrings("argv", options.filter.?);
     try testing.expect(options.jsonl);

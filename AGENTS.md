@@ -23,10 +23,10 @@ Zig 0.17. The flake is the tool contract, from `baskingspot/nix`: `nix develop` 
 
 ## Rules
 
-- Lint with `ziglint-0-17`, not `ziglint`: the wrapper points ziglint at the 0.17 std, which is the minimum supported one, so a deprecation in 0.17 fires.
+- Lint with `ziglint`, which the 0.17 shell provides: its deprecation rule reads the std `zig env` names, so a deprecation in the minimum supported Zig fires.
 - Commit messages are one line, `area: summary`, and every commit is signed. Do not rewrite pushed history.
 - Gate commands on their exit codes, and claim only what you ran.
-- Format with `zig fmt` and lint with `ziglint`. `just fmt` and `just lint` run both. `.ziglint.zon` covers `build.zig`, `src`, `benchmarks`, and `tests`; keep those paths.
+- Format with `ziglint fmt` and lint with `ziglint`. `just fmt` and `just lint` run both. `.ziglint.zon` covers `build.zig`, `src`, `benchmarks`, and `tests`; keep those paths.
 - This repo's GitHub settings come from `baskingspot/.github`, with `just settings`. Do not change them by hand.
 - To graduate the project, follow the `baskingspot-new-repo` skill: logos, a real README, and the audit passing.
 
@@ -42,7 +42,7 @@ Change these only together with the fixture checks in `build.zig`, which assert 
 ## Traps
 
 - Do not import `src/runner.zig` from another file, and do not import another file from it. The second fails with `file exists in modules 'root' and 'root'`.
-- `@intFromEnum` and `@enumFromInt` are `@backingInt` and `@fromBackingInt` in Zig 0.17, and `zig fmt` rewrites the old names. Write the 0.17 spelling.
+- `@intFromEnum` and `@enumFromInt` are `@backingInt` and `@fromBackingInt` in Zig 0.17, and `ziglint fmt` rewrites the old names. Write the 0.17 spelling.
 - Do not add `has_side_effects` to test runs. In `.mode = .simple` the step declares no outputs, and Zig already reruns it.
 - Environment variables set a default and flags win: `TESTINGX_FORMAT`, `TESTINGX_FILTER`, `TESTINGX_TIMEOUT`, `TESTINGX_FAIL_FAST`, `TESTINGX_ALLOW_EMPTY_FILTER`, `NO_COLOR`, plus `TESTINGX_BENCH_FILTER` and `TESTINGX_BENCH_JSONL` for benchmarks. The fixture checks strip them from the ambient environment.
 - The docs build is part of `just ci` and fails on an unlabeled code fence.

@@ -43,16 +43,15 @@
 //! always in verbose, on failure otherwise. An error log fails the test.
 
 const std = @import("std");
-const testing = std.testing;
-const debug = std.debug;
-const process = std.process;
-const Io = std.Io;
-
 const ascii = std.ascii;
-const mem = std.mem;
-const time = std.time;
+const debug = std.debug;
 const print = debug.print;
+const Io = std.Io;
+const mem = std.mem;
 const Allocator = mem.Allocator;
+const process = std.process;
+const testing = std.testing;
+const time = std.time;
 const builtin = @import("builtin");
 
 fn enumToInt(e: anytype) @typeInfo(@TypeOf(e)).@"enum".tag_type {

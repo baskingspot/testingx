@@ -6,10 +6,10 @@
 //! reads back after it is checked in.
 
 const std = @import("std");
-const testing = std.testing;
-const mem = std.mem;
 const Io = std.Io;
+const mem = std.mem;
 const Allocator = mem.Allocator;
+const testing = std.testing;
 
 pub const File = struct {
     /// The marker name, trimmed.

@@ -6,11 +6,11 @@
 //! size, so read it directly instead of asking DWARF and guessing the prefix.
 
 const std = @import("std");
-const builtin = @import("builtin");
+const elf = std.elf;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
-const elf = std.elf;
 const testing = std.testing;
+const builtin = @import("builtin");
 
 pub const Symbol = struct {
     /// The linkage name, allocated by the caller's allocator.
@@ -127,7 +127,7 @@ test "lookup finds this test binary's own symbol" {
 
         const symbol = try lookup(testing.allocator, testing.io, path, address - slide);
         defer testing.allocator.free(symbol.name);
-        try testing.expect(std.mem.endsWith(u8, symbol.name, "lookup"));
+        try testing.expectStringEndsWith(symbol.name, "lookup");
         try testing.expect(symbol.size > 0);
     } else return error.SkipZigTest;
 }

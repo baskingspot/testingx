@@ -1,7 +1,7 @@
 const std = @import("std");
+const assert = std.debug.assert;
 const Io = std.Io;
 const testing = std.testing;
-const assert = std.debug.assert;
 
 pub const Timer = struct {
     io: Io,
@@ -33,7 +33,7 @@ test "monotonic timer reads same-second and second-boundary intervals and resets
     var vtable = testing.io.vtable.*;
     vtable.now = Clock.now;
     const io: Io = .{ .userdata = &ns, .vtable = &vtable };
-    var timer = Timer.start(io);
+    var timer: Timer = .start(io);
     try testing.expectEqual(@as(u64, 0), timer.read());
     ns += 100_000_000;
     try testing.expectEqual(@as(u64, 100_000_000), timer.read());

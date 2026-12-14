@@ -24,9 +24,6 @@
         let
           project = [
             pkgs.goperf
-            # Lint against the minimum supported Zig's std, so a deprecation
-            # in 0.17 fires here.
-            config.packages."ziglint-0-17"
           ];
         in
         {

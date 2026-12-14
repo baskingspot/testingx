@@ -4,9 +4,9 @@
 //! `b64` and `hex` decode one embedded file with no archive around it.
 
 const std = @import("std");
+const Base64Decoder = std.base64.standard.Decoder;
 const mem = std.mem;
 const testing = std.testing;
-const Base64Decoder = std.base64.standard.Decoder;
 
 const txtar = @import("txtar.zig");
 

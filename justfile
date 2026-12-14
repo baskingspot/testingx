@@ -111,12 +111,12 @@ guide: api
 doc-deploy: doc
     wrangler deploy
 
-[doc("Lint Zig, Nix, Markdown, the workflows, and this justfile: ziglint, the ast-grep rules, zig fmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
+[doc("Lint Zig, Nix, Markdown, the workflows, and this justfile: ziglint, the ast-grep rules, ziglint fmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:
-    ziglint-0-17
+    ziglint
     baskingspot-lint src
-    zig fmt --check src build.zig
+    ziglint fmt --check src build.zig
     nix fmt -- --ci
     oxfmt --check README.md AGENTS.md docs/content docs/config.toml wrangler.jsonc .github
     actionlint
@@ -126,7 +126,7 @@ lint:
 [doc("Format everything lint checks")]
 [group("lint")]
 fmt:
-    zig fmt src build.zig
+    ziglint fmt src build.zig
     nix fmt
     oxfmt README.md AGENTS.md docs/content docs/config.toml wrangler.jsonc .github
     just --fmt

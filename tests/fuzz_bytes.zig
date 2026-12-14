@@ -7,8 +7,9 @@
 //! step.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const testing = std.testing;
+const builtin = @import("builtin");
+
 const testingx = @import("testingx");
 
 const max_len = 64;

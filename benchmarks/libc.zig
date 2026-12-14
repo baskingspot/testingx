@@ -4,6 +4,7 @@
 //! see issue #5.
 
 const std = @import("std");
+
 const testingx = @import("testingx");
 
 pub fn benchmarkMain(b: *testingx.B) !void {

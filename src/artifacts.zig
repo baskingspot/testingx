@@ -5,8 +5,8 @@
 //! the files are where the person reading the failure looks.
 
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const Io = std.Io;
+const Allocator = std.mem.Allocator;
 const testing = std.testing;
 
 /// The directory this test may write files into, or null when the runner was

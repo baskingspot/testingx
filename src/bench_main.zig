@@ -3,8 +3,9 @@
 //! must expose `pub fn benchmarkMain(b: *testingx.B) !void`.
 
 const std = @import("std");
-const testingx = @import("testingx");
+
 const root = @import("bench_root");
+const testingx = @import("testingx");
 
 pub const panic = testingx.benchPanic;
 

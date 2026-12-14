@@ -16,9 +16,9 @@
 //! benchmark measures and what `perf_event_paranoid = 2` still permits.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const linux = std.os.linux;
 const testing = std.testing;
+const builtin = @import("builtin");
 
 const is_linux = builtin.os.tag == .linux;
 
@@ -194,7 +194,7 @@ test "units are benchfmt units" {
         const unit = metric.unit();
         try testing.expect(unit.len > 0);
         for (unit) |c| try testing.expect(!std.ascii.isWhitespace(c));
-        try testing.expect(std.mem.endsWith(u8, unit, "/op"));
+        try testing.expectStringEndsWith(unit, "/op");
     }
 }
 

@@ -23,11 +23,11 @@
 //! the writer never emits them.
 
 const std = @import("std");
+const assert = std.debug.assert;
+const Io = std.Io;
 const mem = std.mem;
 const Allocator = mem.Allocator;
-const Io = std.Io;
 const testing = std.testing;
-const assert = std.debug.assert;
 
 pub const Error = error{
     InvalidConfigKey,

@@ -8,31 +8,27 @@
 const std = @import("std");
 const testing = std.testing;
 
-pub const bench = @import("bench.zig");
-pub const benchfmt = @import("benchfmt.zig");
-
-pub const B = bench.B;
-pub const Error = bench.Error;
-pub const Options = bench.Options;
-pub const Result = bench.Result;
-pub const Spec = bench.Spec;
-pub const Function = bench.Function;
-pub const benchmark = bench.benchmark;
-pub const benchMain = bench.benchMain;
-pub const benchPanic = bench.panic;
-
-pub const filter = @import("filter.zig");
-pub const Timer = @import("timer.zig").Timer;
-
 pub const artifacts = @import("artifacts.zig");
 pub const artifactDir = artifacts.artifactDir;
 pub const writeArtifact = artifacts.writeArtifact;
-pub const txtar = @import("txtar.zig");
-
-pub const fixtures = @import("fixtures.zig").fixtures;
+pub const bench = @import("bench.zig");
+pub const B = bench.B;
+pub const benchMain = bench.benchMain;
+pub const benchmark = bench.benchmark;
+pub const Error = bench.Error;
+pub const Function = bench.Function;
+pub const Options = bench.Options;
+pub const benchPanic = bench.panic;
+pub const Result = bench.Result;
+pub const Spec = bench.Spec;
+pub const benchfmt = @import("benchfmt.zig");
+pub const filter = @import("filter.zig");
 pub const b64 = @import("fixtures.zig").b64;
-pub const hex = @import("fixtures.zig").hex;
 pub const Fixture = @import("fixtures.zig").Fixture;
+pub const fixtures = @import("fixtures.zig").fixtures;
+pub const hex = @import("fixtures.zig").hex;
+pub const Timer = @import("timer.zig").Timer;
+pub const txtar = @import("txtar.zig");
 
 /// Adapt `std.testing.fuzz` to a byte-slice target.
 ///
