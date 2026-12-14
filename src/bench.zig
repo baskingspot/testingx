@@ -1102,7 +1102,6 @@ pub const B = struct {
         doNotOptimizeAway(value);
     }
 
-    // ziglint-ignore: Z037 -- 0.10.1 misses pub behind `inline`; fixed upstream after v0.10.1
     pub inline fn blackBox(_: *B, value: anytype) @TypeOf(value) {
         var runtime_value = value;
         doNotOptimizeAway(&runtime_value);
