@@ -59,7 +59,7 @@ testingx builds with Zig 0.17.
 just ci
 ```
 
-`nix develop` provides the toolchain. `just` lists the recipes, and `just ci` runs the tests, the lint, and the docs build.
+Direnv loads the dev shell. `just` lists the recipes, and `just ci` runs the tests, the lint, and the docs build.
 
 ## License
 

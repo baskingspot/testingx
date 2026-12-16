@@ -19,7 +19,7 @@ A test runner that replaces the built-in one, and benchmarks that sit beside you
 
 ## Environment
 
-Zig 0.17. The flake is the tool contract, from `baskingspot/nix`: `nix develop` is the current stable, Zig 0.17, and provides `ziglint`, the docs tools, and `benchstat`; nothing comes from the system PATH. The justfile is the command interface: `just test`, `just bench`, `just bench-e2e`, `just check`, `just doc`, `just lint`, `just ci`. CI runs `just ci` on the default shell. Run `just fmt` before you commit.
+Zig 0.17. The flake is the tool contract, from `baskingspot/nix`: direnv loads the dev shell from `.envrc`, which is the current stable, Zig 0.17, and provides `ziglint`, the docs tools, and `benchstat`; nothing comes from the system PATH. The shell is already in it, so run commands directly. For another directory's dev shell, use `direnv exec <dir> <command>`. The justfile is the command interface: `just test`, `just bench`, `just bench-e2e`, `just check`, `just doc`, `just lint`, `just ci`. CI runs `just ci` on the default shell. Run `just fmt` before you commit.
 
 ## Rules
 
