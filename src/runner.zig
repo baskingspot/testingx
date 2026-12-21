@@ -1348,7 +1348,7 @@ test "filter matches comma-separated alternatives" {
 }
 
 test "environment options come before the command line" {
-    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 

@@ -628,7 +628,7 @@ pub const B = struct {
             .cycles = envGet(arena, environ, "TESTINGX_BENCH_CYCLES"),
         });
         var args: SliceArgs = .init(combined);
-        const options = try Options.parse(arena, &args, .{});
+        const options: Options = try .parse(arena, &args, .{});
         var b = blank();
         b.internal_allocator = arena;
         b.io = entry.io;
@@ -738,7 +738,7 @@ pub const B = struct {
             return self.printDisasm(writer, pattern);
         }
 
-        const environment = try Environment.detect();
+        const environment: Environment = try .detect();
         if (self.jsonl) {
             try emitJsonHeader(writer, &self.options, &environment);
         } else {
@@ -1836,9 +1836,9 @@ test "CLI split equal and short flags preserve options" {
         "bench -c=2 -t=7x -f=Alloc -p=3 -m --no-env",
     };
     for (commands) |command| {
-        var args = try TestArgs.init(testing.allocator, command);
+        var args: TestArgs = try .init(testing.allocator, command);
         defer args.deinit();
-        var options = try Options.parse(testing.allocator, &args, .{});
+        var options: Options = try .parse(testing.allocator, &args, .{});
         defer options.deinit(testing.allocator);
         try testing.expectEqual(@as(usize, 2), options.count);
         try testing.expectEqual(@as(u64, 7), options.benchtime.count);
@@ -1850,9 +1850,9 @@ test "CLI split equal and short flags preserve options" {
 }
 
 test "CLI help durations defaults and errors" {
-    var args = try TestArgs.init(testing.allocator, "bench --help --benchtime=1.5ms");
+    var args: TestArgs = try .init(testing.allocator, "bench --help --benchtime=1.5ms");
     defer args.deinit();
-    var options = try Options.parse(testing.allocator, &args, .{ .count = 3 });
+    var options: Options = try .parse(testing.allocator, &args, .{ .count = 3 });
     defer options.deinit(testing.allocator);
     try testing.expect(options.help);
     try testing.expectEqual(@as(usize, 3), options.count);
@@ -1865,19 +1865,19 @@ test "CLI help durations defaults and errors" {
         .{ "bench --unknown", error.UnknownBenchmarkOption },
     };
     inline for (cases) |case| {
-        var invalid = try TestArgs.init(testing.allocator, case[0]);
+        var invalid: TestArgs = try .init(testing.allocator, case[0]);
         defer invalid.deinit();
         try testing.expectError(case[1], Options.parse(testing.allocator, &invalid, .{}));
     }
 }
 
 test "CLI config entries, jsonl, and the argument separator" {
-    var args = try TestArgs.init(
+    var args: TestArgs = try .init(
         testing.allocator,
         "bench --config=rev=test --config shape=smoke --jsonl -- --benchtime=50x",
     );
     defer args.deinit();
-    var options = try Options.parse(testing.allocator, &args, .{});
+    var options: Options = try .parse(testing.allocator, &args, .{});
     defer options.deinit(testing.allocator);
 
     try testing.expect(options.jsonl);
@@ -1895,7 +1895,7 @@ test "CLI config entries, jsonl, and the argument separator" {
         "bench --config=key=",
     };
     for (invalid) |command| {
-        var bad_args = try TestArgs.init(testing.allocator, command);
+        var bad_args: TestArgs = try .init(testing.allocator, command);
         defer bad_args.deinit();
         try testing.expectError(
             error.InvalidConfig,
@@ -1903,7 +1903,7 @@ test "CLI config entries, jsonl, and the argument separator" {
         );
     }
 
-    var no_value = try TestArgs.init(testing.allocator, "bench --config");
+    var no_value: TestArgs = try .init(testing.allocator, "bench --config");
     defer no_value.deinit();
     try testing.expectError(
         error.MissingBenchmarkOptionValue,
@@ -1914,7 +1914,7 @@ test "CLI config entries, jsonl, and the argument separator" {
 test "slice args parse like iterator args" {
     const argv = [_][]const u8{ "bench", "-c2", "--benchtime=7x" };
     var args: SliceArgs = .init(&argv);
-    var options = try Options.parse(testing.allocator, &args, .{});
+    var options: Options = try .parse(testing.allocator, &args, .{});
     defer options.deinit(testing.allocator);
     try testing.expectEqual(@as(usize, 2), options.count);
     try testing.expectEqual(@as(u64, 7), options.benchtime.count);
@@ -1963,12 +1963,12 @@ test "suite output round-trips through the benchfmt parser" {
     var buffer: [8192]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
 
-    var args = try TestArgs.init(
+    var args: TestArgs = try .init(
         testing.allocator,
         "bench --config=rev=test --benchtime=3x --count=3",
     );
     defer args.deinit();
-    var options = try Options.parse(testing.allocator, &args, .{});
+    var options: Options = try .parse(testing.allocator, &args, .{});
     options.writer = &writer;
     options.emit_environment = false;
     var suite: B = .init(testing.allocator, testing.io, options);
@@ -2049,12 +2049,12 @@ test "jsonl output records config, results, failures, and skips" {
     var buffer: [2048]u8 = undefined;
     var writer: Io.Writer = .fixed(&buffer);
 
-    var args = try TestArgs.init(
+    var args: TestArgs = try .init(
         testing.allocator,
         "bench --config=rev=jsonl --benchtime=2x --jsonl",
     );
     defer args.deinit();
-    var options = try Options.parse(testing.allocator, &args, .{});
+    var options: Options = try .parse(testing.allocator, &args, .{});
     options.writer = &writer;
     options.emit_environment = false;
     var suite: B = .init(testing.allocator, testing.io, options);
@@ -2117,7 +2117,7 @@ test "environment header is a benchfmt config block" {
 }
 
 test "bench environment options come before the command line" {
-    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
@@ -2132,7 +2132,7 @@ test "bench environment options come before the command line" {
     try testing.expectEqualStrings("--filter=argv", args[3]);
 
     var parsed_args: SliceArgs = .init(args);
-    const options = try Options.parse(arena, &parsed_args, .{});
+    const options: Options = try .parse(arena, &parsed_args, .{});
     try testing.expectEqualStrings("argv", options.filter.?);
     try testing.expect(options.jsonl);
 }

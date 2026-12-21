@@ -80,7 +80,7 @@ test "testing.io and environ are initialized" {
     const path = try testing.environ.getAlloc(allocator, "PATH");
     defer allocator.free(path);
     try testing.expect(path.len > 0);
-    const start = std.Io.Clock.Timestamp.now(testing.io, .awake);
+    const start: std.Io.Clock.Timestamp = .now(testing.io, .awake);
     try testing.io.sleep(.fromMilliseconds(1), .awake);
     try testing.expect(start.untilNow(testing.io).raw.nanoseconds > 0);
 }
