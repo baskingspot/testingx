@@ -22,6 +22,9 @@ pub const benchPanic = bench.panic;
 pub const Result = bench.Result;
 pub const Spec = bench.Spec;
 pub const benchfmt = @import("benchfmt.zig");
+pub const check = @import("check.zig").check;
+pub const CheckOptions = @import("check.zig").CheckOptions;
+pub const Gen = @import("check.zig").Gen;
 pub const filter = @import("filter.zig");
 pub const b64 = @import("fixtures.zig").b64;
 pub const Fixture = @import("fixtures.zig").Fixture;
@@ -133,6 +136,7 @@ test {
     _ = @import("perfcounter.zig");
     _ = @import("symbols.zig");
     _ = @import("artifacts.zig");
+    _ = @import("check.zig");
     _ = @import("txtar.zig");
     _ = @import("fixtures.zig");
     _ = @import("timer.zig");

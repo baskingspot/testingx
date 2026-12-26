@@ -111,9 +111,10 @@ pub const panic = debug.FullPanic(struct {
             process.exit(1);
         }
         panicking = true;
+        unmuteStderr();
 
         if (current_test) |ct| {
-            print("PANIC in test \"{s}\": {s}\n", .{ ct, msg });
+            print("PANIC in test \"{s}\": {s} (seed: 0x{x})\n", .{ ct, msg, testing.random_seed });
         } else {
             print("PANIC: {s}\n", .{msg});
         }
@@ -125,6 +126,14 @@ pub const panic = debug.FullPanic(struct {
         process.exit(1);
     }
 }.panicFn);
+
+/// `testingx.check` discards stderr while it shrinks a failure. A crash or a
+/// hang in the middle of that still has to be reported.
+fn unmuteStderr() void {
+    const stderr = debug.lockStderr(&.{});
+    defer debug.unlockStderr();
+    stderr.file_writer.interface.vtable = Io.File.Writer.initInterface(&.{}).vtable;
+}
 
 const Format = enum { quiet, dots, testname, verbose };
 
@@ -409,9 +418,11 @@ fn watchdog(
     // current_test is set while a test runs. Before the first test it is null,
     // and the run is stuck in that first test's startup, so name it.
     const name = current_test orelse fallback_name;
+    const seed = @atomicLoad(u32, &testing.random_seed, .monotonic);
+    unmuteStderr();
     print(
-        "testingx: timeout after {s}, stuck in test \"{s}\"\n",
-        .{ timeout_text, name },
+        "testingx: timeout after {s}, stuck in test \"{s}\" (seed: 0x{x})\n",
+        .{ timeout_text, name, seed },
     );
     process.exit(1);
 }

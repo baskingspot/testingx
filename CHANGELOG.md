@@ -5,6 +5,17 @@ All notable changes to testingx are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `testingx.check` runs a test body on random inputs from `testingx.Gen`, for
+  property and model-based tests: `check(context, testOne, options)`. A failure
+  prints its seed and the shortest failing input it can find. The same test
+  runs under `--fuzz` with the built-in runner.
+
+### Changed
+
+- The runner prints the seed with a panic and with a `--timeout` failure.
+
 ## [0.6.0] - 2026-11-21
 
 ### Added

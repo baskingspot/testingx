@@ -11,6 +11,7 @@ All of it is one dependency and needs Zig 0.17.
 - [Your first benchmark](#your-first-benchmark): write a suite, wire the executable, compare two runs.
 - [Test runner flags](#test-runner-flags): formats, filtering, timeouts, flake hunting.
 - [Writing benchmarks](#writing-benchmarks): the loop, sub-benchmarks, names, and output.
+- [Random inputs](#random-inputs): `testingx.check` runs a test on random inputs and shrinks a failure.
 - [Embedded fixtures](#embedded-fixtures): base64 and hex blobs, and txtar archives, read at comptime.
 - [Artifacts](#artifacts): `--artifacts=DIR` gives each test a directory for the files worth keeping when it fails.
 - [For library authors](#for-library-authors): keep the runner and benchmarks out of your consumers' builds.
@@ -317,6 +318,96 @@ zig build bench -- --benchtime=8x --count=1 --no-env
 ```
 
 That runs every benchmark eight times and fails if any of them fails. Gate on the exit code.
+
+# Random inputs
+
+`testingx.check` runs a test body on 1000 random inputs. When one fails, it searches for a shorter input that fails the same way and prints that one.
+
+## Test a property
+
+Take the input from `gen`, then check something that must be true for every input.
+
+```zig
+fn roundTrips(_: void, gen: *testingx.Gen) anyerror!void {
+    var input_buffer: [64]u8 = undefined;
+    const input = gen.slice(u8, &input_buffer);
+
+    var encoded: [128]u8 = undefined;
+    var decoded: [64]u8 = undefined;
+    const text = try std.mem.print(&encoded, "{x}", .{input});
+    try testing.expectEqualSlices(u8, input, try std.fmt.hexToBytes(&decoded, text));
+}
+
+test "hex round trips" {
+    try testingx.check({}, roundTrips, .{});
+}
+```
+
+The first argument is a context that `check` passes to every run. Pass `{}` when the body needs none. `.{ .runs = 100 }` changes the number of inputs.
+
+`Gen` has five functions:
+
+- `gen.value(T)` returns any value of `T`: an integer up to 64 bits, a float, a bool, an enum, an optional, an array, a struct, or a tagged union of these.
+- `gen.intRangeAtMost(T, low, high)` returns an integer in a range, both ends included.
+- `gen.index(len)` returns an index for something of that length.
+- `gen.slice(T, &buffer)` fills the front of a buffer and returns that part.
+- `gen.more()` is the condition of a loop with a random number of steps.
+
+## Compare with a model
+
+For code that keeps state, apply random operations to the real code and to a simple version of it, and compare them after each step. This test compares a bit set with an array of bools:
+
+```zig
+fn matchesModel(_: void, gen: *testingx.Gen) anyerror!void {
+    const Op = union(enum) { set: u5, unset: u5, toggle: u5 };
+    var real: std.StaticBitSet(32) = .empty;
+    var model: [32]bool = @splat(false);
+
+    while (gen.more()) {
+        switch (gen.value(Op)) {
+            .set => |i| {
+                real.set(i);
+                model[i] = true;
+            },
+            .unset => |i| {
+                real.unset(i);
+                model[i] = false;
+            },
+            .toggle => |i| {
+                real.toggle(i);
+                model[i] = !model[i];
+            },
+        }
+        for (model, 0..) |expected, i| try testing.expectEqual(expected, real.isSet(i));
+    }
+}
+```
+
+Use `gen.more()` for the loop, not a random count. Shrinking can then delete one step without changing the others.
+
+## Read a failure
+
+This is the output for a stack that loses its third item:
+
+```text
+check: run 1 failed with error.WrongItem (seed: 0x1234)
+check: shrunk input:
+    .{ .push = 0 }
+    .{ .push = 0 }
+    .{ .push = 1 }
+    .{ .pop = void }
+--- FAIL: stack (0.27ms)
+```
+
+The values are what `Gen` returned, in order. To repeat the failure, pass the seed: `zig build test -- --seed=0x1234`. To keep the case, write the shrunk input as an ordinary test.
+
+The body must depend only on its context and on `gen`. If it reads a clock or keeps state between runs, `check` cannot replay it and says so.
+
+A panic ends the process, so `check` cannot shrink it. The runner prints the seed with the panic message. It also prints the seed when `--timeout` stops a body that hangs.
+
+## Fuzz the same test
+
+A `check` test is also a fuzz test. Build it with the built-in runner and `.use_llvm = true`, and run `zig build` with `--fuzz`. The fuzzer then makes the choices. The fuzzer limits in [Limits](#limits) apply.
 
 # Embedded fixtures
 

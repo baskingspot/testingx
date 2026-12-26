@@ -96,6 +96,16 @@ pub fn build(b: *std.Build) void {
     });
     addFixtureChecks(b, test_step, fixtures);
 
+    addCheckChecks(b, test_step, b.addTest(.{
+        .name = "check-fixtures",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/check.zig"),
+            .target = target,
+            .imports = &.{.{ .name = "testingx", .module = mod }},
+        }),
+        .test_runner = .{ .path = b.path("src/runner.zig"), .mode = .simple },
+    }));
+
     // A fuzz-only root: it imports testingx for `fuzzBytes` and nothing else.
     // Running it through our runner replays the corpus and the empty smoke
     // input.
@@ -452,6 +462,52 @@ fn addFixtureChecks(
     env_overridden.setEnvironmentVariable("TESTINGX_FILTER", "no matching test");
     env_overridden.addArg("--filter=basic arithmetic");
     env_overridden.expectStdErrMatch("1 passed, 0 failed, 0 skipped (of 1 total)");
+}
+
+/// `testingx.check` reports a seed and a shrunk input. Each check matches
+/// consecutive lines, so output from a shrink attempt breaks it.
+fn addCheckChecks(
+    b: *std.Build,
+    test_step: *std.Build.Step,
+    fixtures: *std.Build.Step.Compile,
+) void {
+    for ([_]struct { []const u8, []const u8 }{
+        .{
+            "unsorted",
+            \\error.TestExpectedEqual (seed: 0x1234)
+            \\check: shrunk input:
+            \\    "\x01\x00"
+            \\expected true, found false
+        },
+        .{
+            "stack",
+            \\error.WrongItem (seed: 0x1234)
+            \\check: shrunk input:
+            \\    .{ .push = 0 }
+            \\    .{ .push = 0 }
+            \\    .{ .push = 1 }
+            \\    .{ .pop = void }
+            \\--- FAIL: stack (
+        },
+        .{ "panics", "PANIC in test \"panics\": too large (seed: 0x1" },
+        .{
+            "panics while shrinking",
+            "test \"panics while shrinking\": zero (seed: 0x1234)",
+        },
+        .{
+            "keeps state",
+            \\check: run 3 failed with error.ThirdRun (seed: 0x1236)
+            \\check: replaying the run did not fail; the test depends on something other than Gen
+        },
+    }) |case| {
+        const name, const expected = case;
+        const run = addRunnerCheck(b, test_step, fixtures, 1);
+        run.addArgs(&.{ "--seed=0x1234", b.fmt("--filter=^check.test.{s}$", .{name}) });
+        run.expectStdErrMatch(expected);
+    }
+    const skipped = addRunnerCheck(b, test_step, fixtures, 0);
+    skipped.addArg("--filter=^check.test.skips$");
+    skipped.expectStdErrMatch("0 passed, 0 failed, 1 skipped (of 1 total)");
 }
 
 fn addRunnerRun(
