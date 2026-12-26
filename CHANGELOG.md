@@ -5,6 +5,8 @@ All notable changes to testingx are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
 
 - `testingx.check` runs a test body on random inputs from `testingx.Gen`, for
