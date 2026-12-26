@@ -14,11 +14,19 @@ const Random = std.Random;
 const testing = std.testing;
 const Smith = testing.Smith;
 const builtin = @import("builtin");
+const root = @import("root");
 
 const Choices = std.ArrayList(u64);
 
 /// Bounds the time spent on one failure. A slow body stops at a longer input.
 const max_shrink_tries = 5000;
+
+/// Whether the test runner calls back before it reports a crash. Only
+/// testingx's does. Without the call, hiding stderr would hide a panic message.
+const runner_reports_crashes = @hasDecl(root, "on_crash");
+
+/// The current run, kept to report it when it crashes.
+var current: Record = .empty;
 
 // ast-grep-ignore: public-struct-field-default -- options bag: call sites override one knob
 pub const CheckOptions = struct {
@@ -37,8 +45,15 @@ pub const CheckOptions = struct {
 /// or keeps state between runs cannot be replayed, and the failure says so.
 /// `error.SkipZigTest` skips the whole test.
 ///
+/// Under testingx's runner, what a random run prints to stderr is hidden. Only
+/// the shrunk run, a run that cannot be replayed, and a run that crashes show
+/// their output.
+///
 /// A panic ends the process, so it is not shrunk. testingx's runner prints the
-/// seed with it.
+/// seed and the values `Gen` returned with it.
+///
+/// Random inputs often miss a bug that needs one exact number in a large range.
+/// Test a boundary you know with that number, and fuzz to look for the others.
 ///
 /// The test is also a fuzz test. After the random inputs it runs once on an
 /// empty one, and under the built-in runner with `--fuzz` the fuzzer makes the
@@ -48,6 +63,13 @@ pub fn check(
     comptime testOne: fn (@TypeOf(context), *Gen) anyerror!void, // ziglint-ignore: Z023
     options: CheckOptions,
 ) anyerror!void {
+    if (runner_reports_crashes) root.on_crash = printCrash;
+    defer if (runner_reports_crashes) {
+        root.on_crash = null;
+        current.deinit();
+        current = .empty;
+    };
+
     if (!builtin.fuzz) try checkRandom(context, testOne, options);
 
     // An ordinary run makes this call too, with one empty input: that is how
@@ -55,6 +77,8 @@ pub fn check(
     const Wrapper = struct {
         fn run(ctx: @TypeOf(context), smith: *Smith) anyerror!void {
             var gen: Gen = .init(.{ .fuzzer = smith });
+            current.clear();
+            if (runner_reports_crashes) gen.shown = .{ .save = &current };
             return testOne(ctx, &gen);
         }
     };
@@ -82,18 +106,27 @@ fn checkRandom(
             .rng = prng.random(),
             .choices = &choices,
         } });
-        const err = errorOf(testOne(context, &gen)) orelse continue;
+        current.clear();
+        if (runner_reports_crashes) gen.shown = .{ .save = &current };
+        const err = err: {
+            const unmuted = if (runner_reports_crashes) swapStderr(&.{ .drain = holdOutput });
+            defer if (runner_reports_crashes) {
+                _ = swapStderr(unmuted);
+            };
+            break :err errorOf(testOne(context, &gen)) orelse continue;
+        };
         if (err == error.SkipZigTest) return err;
 
         print("check: run {d} failed with error.{t} (seed: 0x{x})\n", .{ run + 1, err, seed });
         const replay: Replay(@TypeOf(context), testOne) = .{ .context = context, .expected = err };
         if (!try shrink(replay, &choices)) {
+            print("{s}", .{current.heldOutput()});
             print("check: replaying the run did not fail; " ++
                 "the test depends on something other than Gen\n", .{});
             return err;
         }
         print("check: shrunk input:\n", .{});
-        var shown: Gen = .{ .source = .{ .replay = choices.items }, .show = true };
+        var shown: Gen = .{ .source = .{ .replay = choices.items }, .shown = .print };
         try testOne(context, &shown);
         return err;
     }
@@ -105,11 +138,101 @@ fn errorOf(result: anyerror!void) ?anyerror {
     return if (result) |_| null else |err| err;
 }
 
+/// The values `Gen` returned in one run, and what the body printed.
+///
+/// Values are copied and formatted only for a crash. Formatting each one as it
+/// is made would slow every run, and running the body again from a panic could
+/// wait forever for a lock the body still holds.
+const Record = struct {
+    values: std.ArrayList(Value),
+    bytes: std.ArrayList(u8),
+    /// Output past the end is dropped.
+    output: [16 * 1024]u8,
+    output_len: usize,
+
+    const Value = struct {
+        start: usize,
+        len: usize,
+        print: *const fn (bytes: []const u8, len: usize) void,
+    };
+
+    const empty: Record = .{
+        .values = .empty,
+        .bytes = .empty,
+        .output = undefined,
+        .output_len = 0,
+    };
+
+    fn deinit(record: *Record) void {
+        record.values.deinit(testing.allocator);
+        record.bytes.deinit(testing.allocator);
+        record.* = undefined;
+    }
+
+    fn clear(record: *Record) void {
+        record.clearValues();
+        record.output_len = 0;
+    }
+
+    fn clearValues(record: *Record) void {
+        record.values.clearRetainingCapacity();
+        record.bytes.clearRetainingCapacity();
+    }
+
+    /// Copying the bytes is enough: nothing `Gen` makes holds a pointer.
+    fn save(record: *Record, T: type, items: []const T, comptime is_slice: bool) void {
+        const Printer = struct {
+            fn run(bytes: []const u8, len: usize) void {
+                const copy: [*]align(1) const T = @ptrCast(bytes.ptr);
+                if (is_slice) printValue(copy[0..len]) else printValue(copy[0]);
+            }
+        };
+        record.values.append(testing.allocator, .{
+            .start = record.bytes.items.len,
+            .len = items.len,
+            .print = Printer.run,
+        }) catch @panic("OOM");
+        const bytes = std.mem.sliceAsBytes(items);
+        record.bytes.appendSlice(testing.allocator, bytes) catch @panic("OOM");
+    }
+
+    fn hold(record: *Record, bytes: []const u8) void {
+        const rest = record.output[record.output_len..];
+        const len = @min(rest.len, bytes.len);
+        @memcpy(rest[0..len], bytes[0..len]);
+        record.output_len += len;
+    }
+
+    fn heldOutput(record: *const Record) []const u8 {
+        return record.output[0..record.output_len];
+    }
+};
+
+/// The runner calls this before it reports a panic or a segfault.
+fn printCrash() void {
+    print("check: input:\n", .{});
+    for (current.values.items) |value| {
+        value.print(current.bytes.items[value.start..], value.len);
+    }
+    print("{s}", .{current.heldOutput()});
+}
+
+fn printValue(value: anytype) void {
+    const T = @TypeOf(value);
+    if (T == []const u8 or T == []align(1) const u8) {
+        print("    \"{f}\"\n", .{std.zig.fmtString(value)});
+    } else {
+        print("    {any}\n", .{value});
+    }
+}
+
 /// Makes the random values for one run of a `check` body.
 pub const Gen = struct {
     source: Source,
-    /// Print each value as it is returned.
-    show: bool,
+    shown: Shown,
+
+    /// What else happens to each value `Gen` returns.
+    const Shown = union(enum) { no, print, save: *Record };
 
     const Source = union(enum) {
         random: struct { rng: Random, choices: *Choices },
@@ -119,7 +242,7 @@ pub const Gen = struct {
     };
 
     fn init(source: Source) Gen {
-        return .{ .source = source, .show = false };
+        return .{ .source = source, .shown = .no };
     }
 
     /// Any value of `T`. Numbers favor small values and the ends of their
@@ -162,7 +285,11 @@ pub const Gen = struct {
             buffer[len] = gen.make(T, site +% 1);
         }
         const result = buffer[0..len];
-        gen.showValue(result);
+        switch (gen.shown) {
+            .no => {},
+            .print => printValue(@as([]const T, result)),
+            .save => |to| to.save(T, result, true),
+        }
         return result;
     }
 
@@ -271,11 +398,10 @@ pub const Gen = struct {
     }
 
     fn showValue(gen: *const Gen, result: anytype) void {
-        if (!gen.show) return;
-        if (@TypeOf(result) == []u8) {
-            print("    \"{f}\"\n", .{std.zig.fmtString(result)});
-        } else {
-            print("    {any}\n", .{result});
+        switch (gen.shown) {
+            .no => {},
+            .print => printValue(result),
+            .save => |to| to.save(@TypeOf(result), &.{result}, false),
         }
     }
 
@@ -305,6 +431,8 @@ fn Replay(Context: type, comptime testOne: fn (Context, *Gen) anyerror!void) typ
         /// How many choices the run used, if it failed the same way.
         fn fails(replay: Self, choices: []const u64) ?usize {
             var gen: Gen = .init(.{ .replay = choices });
+            current.clearValues();
+            if (runner_reports_crashes) gen.shown = .{ .save = &current };
             const err = errorOf(testOne(replay.context, &gen)) orelse return null;
             return if (err == replay.expected) choices.len - gen.source.replay.len else null;
         }
@@ -319,6 +447,8 @@ fn shrink(replay: anytype, choices: *Choices) !bool {
     defer _ = swapStderr(unmuted);
 
     choices.items.len = replay.fails(choices.items) orelse return false;
+    // From here on it would be the output of another input.
+    current.output_len = 0;
     const scratch = try testing.allocator.alloc(u64, choices.items.len);
     defer testing.allocator.free(scratch);
 
@@ -373,6 +503,15 @@ fn shrink(replay: anytype, choices: *Choices) !bool {
 
 fn discard(writer: *Io.Writer, data: []const []const u8, splat: usize) Io.Writer.Error!usize {
     writer.end = 0;
+    return Io.Writer.countSplat(data, splat);
+}
+
+/// Keep what the body prints, for a run that crashes or cannot be replayed.
+fn holdOutput(writer: *Io.Writer, data: []const []const u8, splat: usize) Io.Writer.Error!usize {
+    current.hold(writer.buffered());
+    writer.end = 0;
+    for (data[0 .. data.len - 1]) |bytes| current.hold(bytes);
+    for (0..splat) |_| current.hold(data[data.len - 1]);
     return Io.Writer.countSplat(data, splat);
 }
 

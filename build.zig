@@ -474,7 +474,8 @@ fn addCheckChecks(
     for ([_]struct { []const u8, []const u8 }{
         .{
             "unsorted",
-            \\error.TestExpectedEqual (seed: 0x1234)
+            \\testingx: Running 1 test...
+            \\check: run 1 failed with error.TestExpectedEqual (seed: 0x1234)
             \\check: shrunk input:
             \\    "\x01\x00"
             \\expected true, found false
@@ -489,14 +490,27 @@ fn addCheckChecks(
             \\    .{ .pop = void }
             \\--- FAIL: stack (
         },
-        .{ "panics", "PANIC in test \"panics\": too large (seed: 0x1" },
+        .{
+            "panics",
+            \\testingx: Running 1 test...
+            \\check: input:
+            \\    254
+            \\    "G\xdf"
+            \\the body prints 254
+            \\PANIC in test "panics": too large (seed: 0x127c)
+        },
         .{
             "panics while shrinking",
-            "test \"panics while shrinking\": zero (seed: 0x1234)",
+            \\check: run 1 failed with error.TooLarge (seed: 0x1234)
+            \\check: input:
+            \\    0
+            \\PANIC in test "panics while shrinking": zero (seed: 0x1234)
         },
         .{
             "keeps state",
+            \\testingx: Running 1 test...
             \\check: run 3 failed with error.ThirdRun (seed: 0x1236)
+            \\the body prints 3
             \\check: replaying the run did not fail; the test depends on something other than Gen
         },
     }) |case| {
@@ -505,6 +519,19 @@ fn addCheckChecks(
         run.addArgs(&.{ "--seed=0x1234", b.fmt("--filter=^check.test.{s}$", .{name}) });
         run.expectStdErrMatch(expected);
     }
+    const segfault = b.addRunArtifact(fixtures);
+    segfault.has_side_effects = true;
+    segfault.addArgs(&.{ "--seed=0x1234", "--filter=^check.test.segfaults$" });
+    segfault.addCheck(.{ .expect_term = .{ .signal = .ABRT } });
+    segfault.expectStdErrMatch(
+        \\testingx: Running 1 test...
+        \\check: input:
+        \\    930
+        \\CRASH in test "segfaults" (seed: 0x1239)
+        \\Segmentation fault at address 0x8
+    );
+    test_step.dependOn(&segfault.step);
+
     const skipped = addRunnerCheck(b, test_step, fixtures, 0);
     skipped.addArg("--filter=^check.test.skips$");
     skipped.expectStdErrMatch("0 passed, 0 failed, 1 skipped (of 1 total)");

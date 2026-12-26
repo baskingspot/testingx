@@ -399,11 +399,25 @@ check: shrunk input:
 --- FAIL: stack (0.27ms)
 ```
 
-The values are what `Gen` returned, in order. To repeat the failure, pass the seed: `zig build test -- --seed=0x1234`. To keep the case, write the shrunk input as an ordinary test.
+The values are what `Gen` returned, in order. What the body itself prints during the 1000 runs is hidden, except in the run that is reported. To repeat the failure, pass the seed: `zig build test -- --seed=0x1234`. To keep the case, write the shrunk input as an ordinary test.
 
 The body must depend only on its context and on `gen`. If it reads a clock or keeps state between runs, `check` cannot replay it and says so.
 
-A panic ends the process, so `check` cannot shrink it. The runner prints the seed with the panic message. It also prints the seed when `--timeout` stops a body that hangs.
+A panic or a segfault ends the process, so `check` cannot shrink it. The runner prints the input as it was, then the message with the seed:
+
+```text
+check: input:
+    254
+PANIC in test "panics": too large (seed: 0x127c)
+```
+
+When `--timeout` stops a body that hangs, the runner prints only the seed.
+
+The built-in runner prints neither the input nor the seed of a crash. Under it, `check` hides what the body prints only while it shrinks.
+
+## Know what it can miss
+
+Random inputs often miss a bug that needs one exact number in a large range. `Gen` returns small numbers and the ends of a range more often than others, so it finds mistakes there. A limit in the middle is different: a decoder that is wrong only at offset 2048 of 65535 can pass thousands of runs. Write an ordinary test for each limit you know, or draw from a range close to it, such as `gen.intRangeAtMost(u16, 2040, 2056)`. To look for limits you do not know, fuzz the test.
 
 ## Fuzz the same test
 

@@ -44,8 +44,7 @@
 
 const std = @import("std");
 const ascii = std.ascii;
-const debug = std.debug;
-const print = debug.print;
+const print = std.debug.print;
 const Io = std.Io;
 const mem = std.mem;
 const Allocator = mem.Allocator;
@@ -67,6 +66,9 @@ var log_buffer: [16 * 1024]u8 = undefined;
 var log_len: usize = 0;
 var run_done: std.atomic.Value(u32) = .init(0);
 threadlocal var panicking: bool = false;
+
+/// `testingx.check` sets this to print the input of the run that crashed.
+pub var on_crash: ?*const fn () void = null;
 
 /// Error logs fail tests, as they do with the built-in runner.
 pub const std_options: std.Options = .{
@@ -104,7 +106,7 @@ pub fn log(
     );
 }
 
-pub const panic = debug.FullPanic(struct {
+pub const panic = std.debug.FullPanic(struct {
     pub fn panicFn(msg: []const u8, first_trace_addr: ?usize) noreturn {
         // Exit if the stack trace code itself panics.
         if (panicking) {
@@ -112,6 +114,7 @@ pub const panic = debug.FullPanic(struct {
         }
         panicking = true;
         unmuteStderr();
+        if (on_crash) |call| call();
 
         if (current_test) |ct| {
             print("PANIC in test \"{s}\": {s} (seed: 0x{x})\n", .{ ct, msg, testing.random_seed });
@@ -119,7 +122,7 @@ pub const panic = debug.FullPanic(struct {
             print("PANIC: {s}\n", .{msg});
         }
 
-        debug.dumpCurrentStackTrace(.{
+        std.debug.dumpCurrentStackTrace(.{
             .first_address = first_trace_addr orelse @returnAddress(),
             .allow_unsafe_unwind = true,
         });
@@ -127,11 +130,31 @@ pub const panic = debug.FullPanic(struct {
     }
 }.panicFn);
 
-/// `testingx.check` discards stderr while it shrinks a failure. A crash or a
-/// hang in the middle of that still has to be reported.
+/// The standard library calls `root.debug.handleSegfault` when it exists.
+pub const debug = struct {
+    pub fn handleSegfault(
+        addr: ?usize,
+        name: []const u8,
+        context: ?std.debug.CpuContextPtr,
+    ) noreturn {
+        // Skip this if the crash is in the crash report.
+        if (!panicking) {
+            panicking = true;
+            unmuteStderr();
+            if (on_crash) |call| call();
+            if (current_test) |ct| {
+                print("CRASH in test \"{s}\" (seed: 0x{x})\n", .{ ct, testing.random_seed });
+            }
+        }
+        std.debug.defaultHandleSegfault(addr, name, context);
+    }
+};
+
+/// `testingx.check` hides stderr while it tries inputs. A crash or a hang in the
+/// middle of that still has to be reported.
 fn unmuteStderr() void {
-    const stderr = debug.lockStderr(&.{});
-    defer debug.unlockStderr();
+    const stderr = std.debug.lockStderr(&.{});
+    defer std.debug.unlockStderr();
     stderr.file_writer.interface.vtable = Io.File.Writer.initInterface(&.{}).vtable;
 }
 
@@ -871,7 +894,7 @@ fn failureLike(result: RunResult) bool {
 fn captureTrace(arena: Allocator, trace: *const std.lang.StackTrace) ?[]const u8 {
     var buffer: Io.Writer.Allocating = .init(arena);
     const terminal: Io.Terminal = .{ .writer = &buffer.writer, .mode = .no_color };
-    debug.writeErrorReturnTrace(trace, terminal) catch return null;
+    std.debug.writeErrorReturnTrace(trace, terminal) catch return null;
     return buffer.written();
 }
 

@@ -11,7 +11,7 @@ test "unsorted" {
     try testingx.check({}, expectSorted, .{});
 }
 
-/// Fails through `expectEqual`, which prints: a shrink attempt must not.
+/// Fails through `expectEqual`, which prints: only the shrunk run may.
 fn expectSorted(_: void, gen: *Gen) anyerror!void {
     var buffer: [32]u8 = undefined;
     const input = gen.slice(u8, &buffer);
@@ -48,8 +48,24 @@ test "panics" {
 }
 
 fn panicOnLarge(_: void, gen: *Gen) anyerror!void {
-    if (gen.value(u8) > 200) @panic("too large");
+    var buffer: [4]u8 = undefined;
+    const n = gen.value(u8);
+    const items = gen.slice(u8, &buffer);
+    std.debug.print("the body prints {d}\n", .{n});
+    if (n > 200 and items.len == 2) @panic("too large");
 }
+
+test "segfaults" {
+    try testingx.check({}, segfaultOnLarge, .{});
+}
+
+fn segfaultOnLarge(_: void, gen: *Gen) anyerror!void {
+    if (gen.intRangeAtMost(u32, 0, 1000) < 900) return;
+    const address: *const volatile usize = &unmapped;
+    _ = @as(*const volatile u8, @ptrFromInt(address.*)).*;
+}
+
+const unmapped: usize = 8;
 
 test "panics while shrinking" {
     try testingx.check({}, panicOnSmall, .{});
@@ -69,6 +85,7 @@ test "keeps state" {
 
 fn failThirdRun(runs: *u32, _: *Gen) anyerror!void {
     runs.* += 1;
+    std.debug.print("the body prints {d}\n", .{runs.*});
     if (runs.* == 3) return error.ThirdRun;
 }
 
