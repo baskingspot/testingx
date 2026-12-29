@@ -27,6 +27,8 @@ The [API reference](api/) documents every symbol.
 zig fetch --save https://baskingspot.dev/testingx/v0.7.0.tar.gz
 ```
 
+`testingx` builds with Zig 0.17.
+
 ## Wire it into build.zig
 
 Point `.test_runner` at the runner inside the dependency and turn off caching for the run step:
